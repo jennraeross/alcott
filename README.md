@@ -11,6 +11,13 @@ database. Uses your terminal's own colors and theme — no custom colors.
 
 ## Usage
 
+Linux packages are attached to each [release](https://github.com/jennraeross/alcott/releases):
+`.deb` (Debian, Ubuntu, Mint), `.rpm` (Fedora, openSUSE), `.AppImage`, `.flatpak`
+(`flatpak run io.jennraeross.alcott`) and a portable `.tar.gz`. They run on glibc 2.35
+or newer (Ubuntu 22.04, Debian 12 and later). To build them yourself:
+`dist/linux/package.sh` (needs `zig`, `cargo-zigbuild` and
+[nfpm](https://nfpm.goreleaser.com)), then `dist/linux/flatpak-bundle.sh`.
+
 ```sh
 cargo install alcott          # install from crates.io
 alcott                          # TUI

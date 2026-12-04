@@ -1,0 +1,72 @@
+# The .deb and .rpm packages (nfpm: https://nfpm.goreleaser.com). package.sh stages the file tree,
+# puts its path in place of ${STAGE} (nfpm doesn't expand variables in `src`) and exports VERSION,
+# NFPM_ARCH and NFPM_RELEASE.
+name: alcott
+arch: ${NFPM_ARCH}
+platform: linux
+version: ${VERSION}
+# semver: 0.2.0-rc.1 becomes 0.2.0~rc.1, so a pre-release sorts before its release.
+version_schema: semver
+release: ${NFPM_RELEASE}
+section: editors
+priority: optional
+maintainer: Jenn Royleance <jenn.rae.ross@gmail.com>
+homepage: https://github.com/jennraeross/alcott
+license: MIT
+description: |-
+  Speed-focused local markdown writing app (TUI + CLI).
+  A terminal markdown writing app with the filesystem as its database: library,
+  sheets and editor panes, inline markdown styling, word counts and daily
+  statistics, and CSS-styled export to Markdown, HTML, RTF, PDF, Word and ePub.
+
+# The binary links only glibc (package.sh's GLIBC). PDF export needs a system font (without one it
+# writes nothing). zathura shows PDF and ePub previews, and
+# xdg-open opens exported files; without them Alcott falls back to its own text preview.
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.35)
+    recommends:
+      - fonts-dejavu-core | fonts-liberation
+    suggests:
+      - zathura
+      - zathura-pdf-poppler
+      - xdg-utils
+    scripts:
+      postinstall: dist/linux/postinst.sh
+      postremove: dist/linux/postinst.sh
+  rpm:
+    depends:
+      - glibc >= 2.35
+    recommends:
+      - (dejavu-sans-fonts or liberation-sans-fonts)
+    suggests:
+      - zathura
+      - zathura-pdf-poppler
+      - xdg-utils
+    # Fedora's file triggers refresh the desktop and icon caches.
+
+contents:
+  - src: ${STAGE}/usr/bin/alcott
+    dst: /usr/bin/alcott
+    file_info: { mode: 0755 }
+  - src: ${STAGE}/usr/share/applications/io.jennraeross.alcott.desktop
+    dst: /usr/share/applications/io.jennraeross.alcott.desktop
+  - src: ${STAGE}/usr/share/metainfo/io.jennraeross.alcott.metainfo.xml
+    dst: /usr/share/metainfo/io.jennraeross.alcott.metainfo.xml
+  - src: ${STAGE}/usr/share/icons/hicolor/
+    dst: /usr/share/icons/hicolor/
+    type: tree
+  # Debian keeps the licence beside the readme; RPM distributions under /usr/share/licenses.
+  - src: ${STAGE}/usr/share/doc/alcott/
+    dst: /usr/share/doc/alcott/
+    type: tree
+    packager: deb
+  - src: ${STAGE}/usr/share/doc/alcott/README.md
+    dst: /usr/share/doc/alcott/README.md
+    type: doc
+    packager: rpm
+  - src: ${STAGE}/usr/share/doc/alcott/LICENSE-MIT
+    dst: /usr/share/licenses/alcott/LICENSE-MIT
+    type: license
+    packager: rpm

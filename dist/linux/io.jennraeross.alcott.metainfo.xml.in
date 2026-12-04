@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata (software centres, Flathub). package.sh fills in @VERSION@ and @DATE@. -->
+<component type="console-application">
+  <id>io.jennraeross.alcott</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Alcott</name>
+  <summary>Speed-focused local markdown writing app for the terminal</summary>
+  <developer id="io.jennraeross">
+    <name>Jenn Royleance</name>
+  </developer>
+  <description>
+    <p>
+      Alcott is a markdown writing app for the terminal, with the filesystem as its database:
+      a library of nested groups, a list of sheets and an editor side by side, with inline
+      markdown styling, word counts and daily writing statistics. It uses the terminal's own
+      colours and theme.
+    </p>
+    <p>
+      Sheets export with a CSS style to Markdown, HTML, Rich Text, PDF, Word and ePub, from the
+      interface or the command line, which can also create, list, print and search sheets.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.jennraeross.alcott.desktop</launchable>
+  <icon type="stock">io.jennraeross.alcott</icon>
+  <url type="homepage">https://github.com/jennraeross/alcott</url>
+  <url type="bugtracker">https://github.com/jennraeross/alcott/issues</url>
+  <categories>
+    <category>Office</category>
+    <category>TextEditor</category>
+  </categories>
+  <keywords>
+    <keyword>writing</keyword>
+    <keyword>markdown</keyword>
+    <keyword>notes</keyword>
+    <keyword>terminal</keyword>
+  </keywords>
+  <supports>
+    <control>keyboard</control>
+  </supports>
+  <provides>
+    <binary>alcott</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

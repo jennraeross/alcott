@@ -1,0 +1,141 @@
+name: Release
+# Cut a release by pushing a version tag matching Cargo.toml:
+#   git tag v0.1.0 && git push origin v0.1.0
+# Tags with a "-" (v0.2.0-rc.1) become pre-releases. Run it by hand (Actions > Release > Run
+# workflow) to build every package without releasing: they are kept as the run's artifacts.
+#
+#   Linux x86_64   .deb, .rpm, .AppImage (+ .zsync), .flatpak, .tar.gz   dist/linux/
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Version from Cargo.toml (and the tag)
+        run: |
+          version=$(. dist/linux/common.sh && echo "$VERSION")
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME doesn't match the version $version in Cargo.toml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  linux:
+    needs: version
+    # dist/linux/package.sh links against glibc 2.35 with cargo-zigbuild, whatever this runner
+    # has: the packages run on Ubuntu 22.04, Debian 12, Linux Mint 21 and newer.
+    runs-on: ubuntu-24.04
+    env:
+      ZIG_VERSION: 0.17.1
+      ZIG_SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+      CARGO_ZIGBUILD_VERSION: 0.24.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils appstream zsync
+      - name: zig and cargo-zigbuild (linking against an older glibc)
+        run: |
+          set -euo pipefail
+          zig="zig-x86_64-linux-$ZIG_VERSION"
+          curl --proto '=https' -fsSL -o "$RUNNER_TEMP/$zig.tar.xz" "https://ziglang.org/download/$ZIG_VERSION/$zig.tar.xz"
+          echo "$ZIG_SHA256  $RUNNER_TEMP/$zig.tar.xz" | sha256sum -c -
+          tar -C "$HOME" -xf "$RUNNER_TEMP/$zig.tar.xz"
+          echo "$HOME/$zig" >> "$GITHUB_PATH"
+          cargo install --locked "cargo-zigbuild@$CARGO_ZIGBUILD_VERSION"
+      - uses: storytold/craft-common-actions/actions/install-nfpm@main
+      - name: Build and package (tar.gz, deb, rpm, AppImage)
+        run: dist/linux/package.sh
+      - name: Check the .deb installs on Ubuntu 22.04
+        run: |
+          docker run --rm -v "$PWD/dist/release:/packages:ro" ubuntu:22.04 bash -euxc '
+            apt-get update
+            apt-get install -y /packages/*.deb
+            alcott --version
+            alcott --library /tmp/lib new "Package check"
+            alcott --library /tmp/lib list | grep -q "Package check"
+            dpkg -L alcott | grep -E "bin/alcott|applications/|metainfo/|256x256"
+            apt-get remove -y alcott
+            test ! -e /usr/bin/alcott
+          '
+      - name: Check the RPM installs and removes on Fedora
+        run: |
+          docker run --rm -v "$PWD/dist/release:/packages:ro" fedora:latest bash -euxc '
+            dnf install -y /packages/*.rpm
+            alcott --version
+            test -s /usr/share/applications/io.jennraeross.alcott.desktop
+            test -s /usr/share/metainfo/io.jennraeross.alcott.metainfo.xml
+            test -s /usr/share/icons/hicolor/256x256/apps/io.jennraeross.alcott.png
+            test -s /usr/share/licenses/alcott/LICENSE-MIT
+            rpm -V alcott
+            dnf remove -y alcott
+            test ! -e /usr/bin/alcott
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/release/*
+          if-no-files-found: error
+
+  flatpak:
+    needs: linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: dist/linux-packages
+      - name: Install flatpak-builder
+        run: |
+          sudo apt-get update
+          # flatpak-builder runs eu-strip (elfutils), and appstream compose needs the SVG loader.
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder elfutils librsvg2-common
+          # Ubuntu 24.04 blocks the unprivileged user namespaces bubblewrap needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Build the Flatpak bundle
+        run: dist/linux/flatpak-bundle.sh dist/linux-packages/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak
+          path: dist/release/*.flatpak
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [version, linux, flatpak]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          args=(--title "Alcott ${VERSION}" --generate-notes)
+          [[ "$VERSION" == *-* ]] && args+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" --verify-tag "${args[@]}" dist/*
