@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Alcott
+GenericName=Markdown Writing App
+Comment=Speed-focused local markdown writing app for the terminal
+Exec=alcott
+TryExec=alcott
+Icon=io.jennraeross.alcott
+Terminal=true
+Categories=Office;TextEditor;ConsoleOnly;
+Keywords=writing;markdown;notes;terminal;tui;

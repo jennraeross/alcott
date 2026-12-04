@@ -1,0 +1,31 @@
+# Flatpak manifest for the single-file bundle attached to each release
+# (alcott-<version>-linux-<arch>.flatpak). Build it with dist/linux/flatpak-bundle.sh.
+#
+# It repackages the release's own .deb (built by package.sh) instead of compiling Rust inside
+# flatpak-builder: no network or vendored crates during the build, and the same binary as the .deb
+# and the AppImage. The script unpacks the .deb into `stage/` next to a copy of this file.
+#
+# Alcott runs in the terminal it is started from: `flatpak run io.jennraeross.alcott`. The
+# sandbox has no zathura, so PDF and ePub previews use Alcott's own text overlay; exported files
+# still open in the desktop's default application through the portal (xdg-open).
+id: io.jennraeross.alcott
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+command: alcott
+finish-args:
+  # The library (~/Documents/Alcott/Library, or any folder given with --library), export
+  # destinations and attached fonts are plain paths in the home folder.
+  - --filesystem=home
+modules:
+  - name: alcott
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 usr/bin/alcott /app/bin/alcott
+      - install -Dm644 usr/share/applications/io.jennraeross.alcott.desktop /app/share/applications/io.jennraeross.alcott.desktop
+      # Already has the release's version and date filled in by package.sh.
+      - install -Dm644 usr/share/metainfo/io.jennraeross.alcott.metainfo.xml /app/share/metainfo/io.jennraeross.alcott.metainfo.xml
+      - mkdir -p /app/share/icons /app/share/doc && cp -R usr/share/icons/hicolor /app/share/icons/ && cp -R usr/share/doc/alcott /app/share/doc/
+    sources:
+      - type: dir
+        path: stage
